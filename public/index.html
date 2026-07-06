@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>JSON Genie — Text to Structured Data</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0B0E17;
+    --surface:#141826;
+    --surface-2:#1C2233;
+    --border:#2A3149;
+    --gold:#E8A548;
+    --gold-dim:#E8A54833;
+    --teal:#46D1C4;
+    --text:#ECEEF7;
+    --muted:#8890AC;
+    --error:#F0616B;
+    --success:#59D9A0;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(circle at 15% 0%, #1a1f33 0%, transparent 45%),
+      radial-gradient(circle at 100% 10%, #17203a 0%, transparent 40%),
+      var(--bg);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    padding:32px 24px 60px;
+  }
+  .wrap{max-width:1180px;margin:0 auto;}
+
+  /* header */
+  header{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-bottom:28px;}
+  .brand{display:flex;align-items:center;gap:12px;}
+  .brand-mark{
+    width:38px;height:38px;border-radius:9px;
+    background:linear-gradient(135deg,var(--gold),#a8672a);
+    display:flex;align-items:center;justify-content:center;
+    font-family:'JetBrains Mono',monospace;font-weight:600;color:#100b03;font-size:18px;
+    box-shadow:0 0 0 1px #ffffff22 inset, 0 6px 18px -6px var(--gold-dim);
+  }
+  h1{font-family:'Space Grotesk',sans-serif;font-size:26px;margin:0;font-weight:600;letter-spacing:-0.01em;}
+  .tagline{color:var(--muted);font-size:13.5px;margin-top:2px;}
+  .badge{
+    font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--teal);
+    border:1px solid #2f5a56;background:#12241f;padding:5px 10px;border-radius:20px;
+    white-space:nowrap;
+  }
+
+  /* layout */
+  main{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start;}
+  @media (max-width:920px){ main{grid-template-columns:1fr;} }
+
+  .panel{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:20px;
+  }
+  .panel h2{
+    font-family:'Space Grotesk',sans-serif;font-size:14px;text-transform:uppercase;
+    letter-spacing:0.08em;color:var(--muted);margin:0 0 14px;font-weight:600;
+  }
+
+  /* templates */
+  .templates{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;}
+  .tpl-btn{
+    font-family:'Inter',sans-serif;font-size:12.5px;font-weight:500;color:var(--text);
+    background:var(--surface-2);border:1px solid var(--border);border-radius:20px;
+    padding:7px 14px;cursor:pointer;transition:.15s ease;
+  }
+  .tpl-btn:hover{border-color:var(--gold);color:var(--gold);}
+  .tpl-btn.active{background:var(--gold);color:#1a1206;border-color:var(--gold);font-weight:600;}
+
+  textarea{
+    width:100%;min-height:150px;resize:vertical;
+    background:var(--surface-2);border:1px solid var(--border);border-radius:8px;
+    color:var(--text);font-family:'Inter',sans-serif;font-size:13.5px;line-height:1.55;
+    padding:12px 14px;outline:none;
+  }
+  textarea:focus{border-color:var(--gold);}
+  .field-hint{font-size:11.5px;color:var(--muted);margin-top:6px;}
+
+  /* schema builder */
+  .schema-list{margin-top:16px;display:flex;flex-direction:column;gap:8px;}
+  .schema-row{
+    display:grid;grid-template-columns:1.1fr 0.85fr 1.3fr auto auto;gap:8px;align-items:center;
+    background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:8px;
+  }
+  @media (max-width:560px){ .schema-row{grid-template-columns:1fr;} }
+  .schema-row input[type="text"], .schema-row select{
+    background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);
+    font-size:12.5px;padding:7px 8px;font-family:'JetBrains Mono',monospace;outline:none;width:100%;
+  }
+  .schema-row input[type="text"]:focus, .schema-row select:focus{border-color:var(--teal);}
+  .schema-row select{font-family:'Inter',sans-serif;}
+  .req-toggle{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);white-space:nowrap;cursor:pointer;user-select:none;}
+  .req-toggle input{accent-color:var(--gold);}
+  .rm-btn{
+    background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:6px;
+    width:28px;height:28px;cursor:pointer;font-size:14px;line-height:1;
+  }
+  .rm-btn:hover{border-color:var(--error);color:var(--error);}
+  .add-field-btn{
+    margin-top:10px;background:transparent;border:1px dashed var(--border);color:var(--muted);
+    border-radius:8px;padding:9px;font-size:12.5px;cursor:pointer;width:100%;font-family:'Inter',sans-serif;
+  }
+  .add-field-btn:hover{border-color:var(--teal);color:var(--teal);}
+
+  /* extract button */
+  .extract-btn{
+    width:100%;background:var(--gold);color:#1a1206;border:none;border-radius:8px;
+    padding:13px;font-size:14.5px;font-weight:600;cursor:pointer;font-family:'Space Grotesk',sans-serif;
+    display:flex;align-items:center;justify-content:center;gap:8px;transition:.15s ease;
+  }
+  .extract-btn:hover:not(:disabled){filter:brightness(1.08);}
+  .extract-btn:disabled{opacity:.6;cursor:not-allowed;}
+
+  .spinner{
+    width:14px;height:14px;border-radius:50%;border:2px solid #1a120655;border-top-color:#1a1206;
+    animation:spin .7s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  /* status / validation */
+  .status-line{font-size:12.5px;color:var(--muted);margin:12px 0 0;min-height:16px;}
+  .status-line.error{color:var(--error);}
+  .validation{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0;}
+  .v-chip{
+    font-family:'JetBrains Mono',monospace;font-size:11px;padding:4px 9px;border-radius:6px;
+    border:1px solid var(--border);opacity:0;animation:chipIn .35s ease forwards;
+  }
+  .v-chip.ok{color:var(--success);border-color:#215845;background:#0f2119;}
+  .v-chip.bad{color:var(--error);border-color:#5a2329;background:#211014;}
+  @keyframes chipIn{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
+
+  /* console */
+  .console-wrap{
+    position:relative;border-radius:8px;border:1px solid var(--border);background:#0A0D16;
+    overflow:hidden;transition:box-shadow .4s ease, border-color .4s ease;
+  }
+  .console-wrap.conjuring{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold-dim), 0 0 26px -4px var(--gold-dim);}
+  .console-head{
+    display:flex;justify-content:space-between;align-items:center;padding:8px 12px;
+    border-bottom:1px solid var(--border);background:var(--surface-2);
+  }
+  .console-head span{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);}
+  .console-actions button{
+    background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:5px;
+    font-size:11px;padding:4px 9px;margin-left:6px;cursor:pointer;font-family:'Inter',sans-serif;
+  }
+  .console-actions button:hover{color:var(--teal);border-color:var(--teal);}
+  pre#jsonOutput{
+    margin:0;padding:16px;font-family:'JetBrains Mono',monospace;font-size:12.5px;line-height:1.6;
+    max-height:340px;overflow:auto;white-space:pre-wrap;word-break:break-word;
+  }
+  .tok-key{color:var(--teal);}
+  .tok-str{color:#d0a8e8;}
+  .tok-num{color:#f2b866;}
+  .tok-bool{color:#7fd8f5;}
+  .tok-null{color:var(--muted);}
+  .placeholder-note{color:var(--muted);font-size:12.5px;padding:16px;font-family:'Inter',sans-serif;}
+  .fadeline{opacity:0;animation:lineIn .3s ease forwards;}
+  @keyframes lineIn{from{opacity:0;transform:translateX(-3px);}to{opacity:1;transform:translateX(0);}}
+
+  /* history */
+  .history{margin-top:18px;}
+  .history-item{
+    display:flex;justify-content:space-between;align-items:center;gap:10px;
+    font-size:12px;color:var(--muted);padding:8px 10px;border:1px solid var(--border);
+    border-radius:7px;margin-bottom:6px;background:var(--surface-2);
+  }
+  .history-item button{
+    background:transparent;border:none;color:var(--teal);cursor:pointer;font-size:11.5px;
+    font-family:'Inter',sans-serif;text-decoration:underline;
+  }
+  .history-empty{color:var(--muted);font-size:12px;}
+
+  footer{margin-top:30px;color:var(--muted);font-size:11.5px;text-align:center;line-height:1.6;}
+  footer code{font-family:'JetBrains Mono',monospace;background:var(--surface-2);padding:1px 5px;border-radius:4px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <div class="brand-mark">{ }</div>
+      <div>
+        <h1>JSON Genie</h1>
+        <div class="tagline">Describe the shape you want. Paste any text. Get clean, validated JSON.</div>
+      </div>
+    </div>
+    <div class="badge">TEXT → STRUCTURED DATA</div>
+  </header>
+
+  <main>
+    <!-- LEFT: INPUT + SCHEMA -->
+    <section class="panel">
+      <h2>1 · Source text</h2>
+      <div class="templates" id="templateRow"></div>
+      <textarea id="sourceText" placeholder="Paste an email, resume, review, invoice, meeting notes — any unstructured text..."></textarea>
+      <div class="field-hint">Pick a template above for a ready-made schema + example text, or build your own schema below.</div>
+
+      <h2 style="margin-top:22px;">2 · Target schema</h2>
+      <div class="schema-list" id="schemaList"></div>
+      <button class="add-field-btn" id="addFieldBtn">+ Add field</button>
+    </section>
+
+    <!-- RIGHT: EXTRACT + OUTPUT -->
+    <section class="panel">
+      <h2>3 · Extraction</h2>
+      <button class="extract-btn" id="extractBtn">
+        <span id="extractBtnLabel">Extract JSON</span>
+      </button>
+      <div class="status-line" id="statusLine"></div>
+
+      <div class="validation" id="validationRow"></div>
+
+      <div class="console-wrap" id="consoleWrap">
+        <div class="console-head">
+          <span>output.json</span>
+          <div class="console-actions">
+            <button id="copyBtn">Copy</button>
+            <button id="downloadBtn">Download</button>
+          </div>
+        </div>
+        <pre id="jsonOutput"><span class="placeholder-note">Run an extraction to see structured JSON here.</span></pre>
+      </div>
+
+      <div class="history">
+        <h2 style="margin-top:18px;">History (this session)</h2>
+        <div id="historyList"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Extraction runs through <code>server.js</code>, which holds the Anthropic API key and forwards requests to Claude.<br/>
+    Set <code>ANTHROPIC_API_KEY</code> in your environment before starting the server — see README.md.
+  </footer>
+
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------------------------------------------------------------------
+   * 1. TEMPLATES
+   * ------------------------------------------------------------------- */
+  const TEMPLATES = {
+    contact: {
+      label: "Contact card",
+      text: "Hi, this is Ananya Verma reaching out from Delta Robotics. You can reach me at ananya.verma@deltarobotics.io or call +91 98765 43210. I'm based in Bengaluru and I lead the firmware team there.",
+      fields: [
+        { name: "full_name", type: "string", required: true, description: "Person's full name" },
+        { name: "email", type: "string", required: true, description: "Email address" },
+        { name: "phone", type: "string", required: false, description: "Phone number, with country code if present" },
+        { name: "company", type: "string", required: false, description: "Company or organization name" },
+        { name: "role", type: "string", required: false, description: "Job title or role" },
+        { name: "city", type: "string", required: false, description: "City the person is based in" }
+      ]
+    },
+    invoice: {
+      label: "Invoice",
+      text: "Invoice #INV-2291 dated 12 June 2026, billed to Marwar Print Solutions. Line items: Web VAPT audit x1 @ ₹18,000, Retest after fixes x1 @ ₹4,500. Subtotal ₹22,500, GST 18% (₹4,050), total due ₹26,550. Payment due within 15 days via bank transfer.",
+      fields: [
+        { name: "invoice_number", type: "string", required: true, description: "Invoice identifier" },
+        { name: "date", type: "date", required: true, description: "Invoice date, ISO format if possible" },
+        { name: "billed_to", type: "string", required: true, description: "Client or company being billed" },
+        { name: "subtotal", type: "number", required: true, description: "Subtotal amount before tax" },
+        { name: "tax", type: "number", required: false, description: "Tax amount" },
+        { name: "total", type: "number", required: true, description: "Final total amount due" },
+        { name: "due_days", type: "number", required: false, description: "Number of days until payment is due" }
+      ]
+    },
+    review: {
+      label: "Product review",
+      text: "I bought the AeroFlow water bottle two weeks ago and I'm honestly impressed. Rating: 4.5 out of 5. The insulation keeps water cold for over 12 hours. My only complaint is the lid seal loosens a bit after heavy use. Would recommend it for gym-goers.",
+      fields: [
+        { name: "product_name", type: "string", required: true, description: "Name of the product being reviewed" },
+        { name: "rating", type: "number", required: false, description: "Star rating out of 5" },
+        { name: "sentiment", type: "enum", required: true, description: "Overall sentiment", allowedValues: ["positive","neutral","negative"] },
+        { name: "pros", type: "array", required: false, description: "List of positive points mentioned" },
+        { name: "cons", type: "array", required: false, description: "List of negative points mentioned" },
+        { name: "would_recommend", type: "boolean", required: false, description: "Whether the reviewer recommends the product" }
+      ]
+    },
+    meeting: {
+      label: "Meeting notes",
+      text: "Standup, 6 July 2026. Akshay finished the VAPT report for the WooCommerce client and will send it by Wednesday. Priya is blocked on API access for the dashboard integration — needs credentials from DevOps. Team agreed to move the sprint review to Friday 4pm.",
+      fields: [
+        { name: "meeting_date", type: "date", required: false, description: "Date of the meeting" },
+        { name: "attendees", type: "array", required: false, description: "Names of people mentioned as attending or speaking" },
+        { name: "action_items", type: "array", required: true, description: "List of concrete follow-up tasks with owner if mentioned" },
+        { name: "blockers", type: "array", required: false, description: "List of blockers or open issues raised" },
+        { name: "decisions", type: "array", required: false, description: "List of decisions made during the meeting" }
+      ]
+    }
+  };
+
+  /* ---------------------------------------------------------------------
+   * 2. STATE
+   * ------------------------------------------------------------------- */
+  let fields = TEMPLATES.contact.fields.map(f => ({...f, id: cryptoId()}));
+  let activeTemplate = "contact";
+  let historyItems = []; // {id, timestamp, preview, json}
+
+  function cryptoId(){ return Math.random().toString(36).slice(2, 9); }
+
+  /* ---------------------------------------------------------------------
+   * 3. CORE LOGIC (extraction parsing + schema validation)
+   *    -- unit-tested independently before being wired into the UI --
+   * ------------------------------------------------------------------- */
+  function extractJsonFromText(raw) {
+    if (!raw) throw new Error("Empty response from model");
+    let text = raw.trim();
+    const fenceMatch = text.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+    if (fenceMatch) text = fenceMatch[1].trim();
+    if (!(text.startsWith("{") || text.startsWith("["))) {
+      const firstBrace = text.indexOf("{");
+      const firstBracket = text.indexOf("[");
+      let start = -1;
+      if (firstBrace === -1) start = firstBracket;
+      else if (firstBracket === -1) start = firstBrace;
+      else start = Math.min(firstBrace, firstBracket);
+      if (start === -1) throw new Error("No JSON object or array found in the model's response");
+      const isArray = text[start] === "[";
+      const lastIdx = isArray ? text.lastIndexOf("]") : text.lastIndexOf("}");
+      if (lastIdx === -1 || lastIdx <= start) throw new Error("Malformed JSON boundaries in the model's response");
+      text = text.slice(start, lastIdx + 1);
+    }
+    return JSON.parse(text);
+  }
+
+  function typeOf(value) {
+    if (value === null) return "null";
+    if (Array.isArray(value)) return "array";
+    return typeof value;
+  }
+
+  function validateAgainstSchema(data, schemaFields) {
+    const results = [];
+    for (const field of schemaFields) {
+      const present = Object.prototype.hasOwnProperty.call(data, field.name);
+      let ok = true, message = "ok";
+      if (!present) {
+        ok = !field.required;
+        message = field.required ? "missing required field" : "not present (optional)";
+      } else {
+        const value = data[field.name];
+        const actualType = typeOf(value);
+        let typeMatches =
+          field.type === actualType ||
+          ((field.type === "date") && actualType === "string") ||
+          ((field.type === "enum") && actualType === "string");
+        if (typeMatches && field.type === "enum" && Array.isArray(field.allowedValues) && field.allowedValues.length) {
+          typeMatches = field.allowedValues.includes(value);
+          if (!typeMatches) message = `value "${value}" not in [${field.allowedValues.join(", ")}]`;
+        }
+        ok = typeMatches;
+        if (ok) message = "ok";
+        else if (message === "ok") message = `expected ${field.type}, got ${actualType}`;
+      }
+      results.push({ field: field.name, present, ok, message });
+    }
+    return results;
+  }
+
+  /* ---------------------------------------------------------------------
+   * 4. PROMPT BUILDING + API CALL
+   * ------------------------------------------------------------------- */
+  function buildSystemPrompt(schemaFields) {
+    const schemaDescription = schemaFields.map(f => {
+      let line = `- ${f.name} (${f.type}${f.required ? ", required" : ", optional"}): ${f.description || "no description"}`;
+      if (f.type === "enum" && Array.isArray(f.allowedValues) && f.allowedValues.length) {
+        line += ` [allowed values: ${f.allowedValues.join(", ")}]`;
+      }
+      return line;
+    }).join("\n");
+
+    return [
+      "You are a precise data-extraction engine.",
+      "Given a block of unstructured text and a field schema, output ONLY a single valid JSON object with exactly these fields.",
+      "Rules:",
+      "- No markdown code fences, no explanation, no preamble, no trailing text. Output must start with { and end with }.",
+      "- If a field's value cannot be found in the text, use null for scalar fields and an empty array [] for array fields.",
+      "- Do not invent facts that are not stated or clearly implied in the text.",
+      "- For array fields, return a JSON array of short strings.",
+      "- For enum fields, choose the single closest matching value from the allowed list.",
+      "",
+      "Schema:",
+      schemaDescription
+    ].join("\n");
+  }
+
+  async function callClaude(sourceText, schemaFields) {
+    // Production build: calls our own backend at /api/extract, which holds the
+    // real Anthropic API key server-side and forwards the request. Never put
+    // a real API key in client-side code like this file.
+    const systemPrompt = buildSystemPrompt(schemaFields);
+    const response = await fetch("/api/extract", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 1000,
+        system: systemPrompt,
+        messages: [{ role: "user", content: sourceText }]
+      })
+    });
+    if (!response.ok) {
+      const errText = await response.text().catch(() => "");
+      throw new Error(`API request failed (${response.status}). ${errText.slice(0,200)}`);
+    }
+    const data = await response.json();
+    const textBlock = (data.content || []).find(b => b.type === "text");
+    if (!textBlock || !textBlock.text) throw new Error("Model returned no text content");
+    return textBlock.text;
+  }
+
+  /* ---------------------------------------------------------------------
+   * 5. RENDERING
+   * ------------------------------------------------------------------- */
+  const el = {
+    templateRow: document.getElementById("templateRow"),
+    sourceText: document.getElementById("sourceText"),
+    schemaList: document.getElementById("schemaList"),
+    addFieldBtn: document.getElementById("addFieldBtn"),
+    extractBtn: document.getElementById("extractBtn"),
+    extractBtnLabel: document.getElementById("extractBtnLabel"),
+    statusLine: document.getElementById("statusLine"),
+    validationRow: document.getElementById("validationRow"),
+    consoleWrap: document.getElementById("consoleWrap"),
+    jsonOutput: document.getElementById("jsonOutput"),
+    copyBtn: document.getElementById("copyBtn"),
+    downloadBtn: document.getElementById("downloadBtn"),
+    historyList: document.getElementById("historyList")
+  };
+
+  const TYPE_OPTIONS = ["string","number","boolean","array","object","date","enum"];
+
+  function renderTemplates() {
+    el.templateRow.innerHTML = "";
+    Object.keys(TEMPLATES).forEach(key => {
+      const btn = document.createElement("button");
+      btn.className = "tpl-btn" + (key === activeTemplate ? " active" : "");
+      btn.textContent = TEMPLATES[key].label;
+      btn.onclick = () => applyTemplate(key);
+      el.templateRow.appendChild(btn);
+    });
+    const customBtn = document.createElement("button");
+    customBtn.className = "tpl-btn" + (activeTemplate === "custom" ? " active" : "");
+    customBtn.textContent = "Custom";
+    customBtn.onclick = () => { activeTemplate = "custom"; renderTemplates(); };
+    el.templateRow.appendChild(customBtn);
+  }
+
+  function applyTemplate(key) {
+    activeTemplate = key;
+    const tpl = TEMPLATES[key];
+    el.sourceText.value = tpl.text;
+    fields = tpl.fields.map(f => ({...f, id: cryptoId()}));
+    renderTemplates();
+    renderSchema();
+    clearOutput();
+  }
+
+  function renderSchema() {
+    el.schemaList.innerHTML = "";
+    fields.forEach(field => {
+      const row = document.createElement("div");
+      row.className = "schema-row";
+
+      const nameInput = document.createElement("input");
+      nameInput.type = "text";
+      nameInput.placeholder = "field_name";
+      nameInput.value = field.name;
+      nameInput.oninput = (e) => { field.name = e.target.value.trim(); activeTemplate = "custom"; renderTemplates(); };
+
+      const typeSelect = document.createElement("select");
+      TYPE_OPTIONS.forEach(t => {
+        const opt = document.createElement("option");
+        opt.value = t; opt.textContent = t;
+        if (t === field.type) opt.selected = true;
+        typeSelect.appendChild(opt);
+      });
+      typeSelect.onchange = (e) => { field.type = e.target.value; activeTemplate = "custom"; renderTemplates(); };
+
+      const descInput = document.createElement("input");
+      descInput.type = "text";
+      descInput.placeholder = field.type === "enum" ? "description + comma-separated allowed values" : "description (helps the model extract correctly)";
+      descInput.value = field.type === "enum" && Array.isArray(field.allowedValues)
+        ? `${field.description || ""}${field.description ? " | " : ""}${field.allowedValues.join(",")}`
+        : (field.description || "");
+      descInput.oninput = (e) => {
+        activeTemplate = "custom"; renderTemplates();
+        const raw = e.target.value;
+        if (field.type === "enum") {
+          const parts = raw.split("|");
+          field.description = (parts[0] || "").trim();
+          field.allowedValues = (parts[1] || "").split(",").map(s => s.trim()).filter(Boolean);
+        } else {
+          field.description = raw;
+        }
+      };
+
+      const reqLabel = document.createElement("label");
+      reqLabel.className = "req-toggle";
+      const reqCheckbox = document.createElement("input");
+      reqCheckbox.type = "checkbox";
+      reqCheckbox.checked = !!field.required;
+      reqCheckbox.onchange = (e) => { field.required = e.target.checked; activeTemplate = "custom"; renderTemplates(); };
+      reqLabel.appendChild(reqCheckbox);
+      reqLabel.appendChild(document.createTextNode("required"));
+
+      const rmBtn = document.createElement("button");
+      rmBtn.className = "rm-btn";
+      rmBtn.textContent = "×";
+      rmBtn.title = "Remove field";
+      rmBtn.onclick = () => {
+        fields = fields.filter(f => f.id !== field.id);
+        activeTemplate = "custom"; renderTemplates();
+        renderSchema();
+      };
+
+      row.appendChild(nameInput);
+      row.appendChild(typeSelect);
+      row.appendChild(descInput);
+      row.appendChild(reqLabel);
+      row.appendChild(rmBtn);
+      el.schemaList.appendChild(row);
+    });
+  }
+
+  function addField() {
+    fields.push({ id: cryptoId(), name: "", type: "string", required: false, description: "" });
+    activeTemplate = "custom"; renderTemplates();
+    renderSchema();
+  }
+
+  function clearOutput() {
+    el.jsonOutput.innerHTML = '<span class="placeholder-note">Run an extraction to see structured JSON here.</span>';
+    el.validationRow.innerHTML = "";
+    el.statusLine.textContent = "";
+    el.statusLine.className = "status-line";
+  }
+
+  function syntaxHighlight(jsonString) {
+    const escaped = jsonString
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    return escaped.replace(
+      /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false)\b|\bnull\b|-?\d+(\.\d+)?([eE][+-]?\d+)?)/g,
+      (match) => {
+        let cls = "tok-num";
+        if (/^"/.test(match)) cls = /:$/.test(match) ? "tok-key" : "tok-str";
+        else if (/true|false/.test(match)) cls = "tok-bool";
+        else if (/null/.test(match)) cls = "tok-null";
+        return `<span class="${cls}">${match}</span>`;
+      }
+    );
+  }
+
+  function renderJsonOutput(dataObj) {
+    const pretty = JSON.stringify(dataObj, null, 2);
+    const lines = pretty.split("\n");
+    el.jsonOutput.innerHTML = lines.map((line, i) =>
+      `<span class="fadeline" style="animation-delay:${Math.min(i * 18, 400)}ms">${syntaxHighlight(line)}</span>`
+    ).join("\n");
+  }
+
+  function renderValidation(results) {
+    el.validationRow.innerHTML = "";
+    results.forEach((r, i) => {
+      const chip = document.createElement("span");
+      chip.className = "v-chip " + (r.ok ? "ok" : "bad");
+      chip.style.animationDelay = (i * 40) + "ms";
+      chip.textContent = (r.ok ? "✓ " : "✗ ") + r.field + (r.ok ? "" : " — " + r.message);
+      el.validationRow.appendChild(chip);
+    });
+  }
+
+  function renderHistory() {
+    el.historyList.innerHTML = "";
+    if (!historyItems.length) {
+      el.historyList.innerHTML = '<div class="history-empty">No extractions yet this session.</div>';
+      return;
+    }
+    historyItems.slice().reverse().forEach(item => {
+      const row = document.createElement("div");
+      row.className = "history-item";
+      const label = document.createElement("span");
+      label.textContent = `${item.time} — ${item.preview}`;
+      const btn = document.createElement("button");
+      btn.textContent = "View";
+      btn.onclick = () => {
+        renderJsonOutput(item.json);
+        el.statusLine.textContent = `Showing result from ${item.time}`;
+        el.statusLine.className = "status-line";
+      };
+      row.appendChild(label);
+      row.appendChild(btn);
+      el.historyList.appendChild(row);
+    });
+  }
+
+  async function pushHistory(jsonObj, sourceText) {
+    const entry = {
+      id: cryptoId(),
+      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      preview: sourceText.slice(0, 42).replace(/\s+/g, " ") + (sourceText.length > 42 ? "…" : ""),
+      json: jsonObj
+    };
+    historyItems.push(entry);
+    if (historyItems.length > 20) historyItems.shift();
+    renderHistory();
+    // Best-effort persistence across sessions; falls back silently to in-memory only.
+    try {
+      if (window.storage && typeof window.storage.set === "function") {
+        await window.storage.set("json-genie:history", JSON.stringify(historyItems), false);
+      }
+    } catch (e) { /* persistence is a bonus, not required for the app to work */ }
+  }
+
+  async function loadHistory() {
+    try {
+      if (window.storage && typeof window.storage.get === "function") {
+        const res = await window.storage.get("json-genie:history", false);
+        if (res && res.value) {
+          const parsed = JSON.parse(res.value);
+          if (Array.isArray(parsed)) historyItems = parsed;
+        }
+      }
+    } catch (e) { /* no stored history yet, or storage unavailable — start empty */ }
+    renderHistory();
+  }
+
+  /* ---------------------------------------------------------------------
+   * 6. EXTRACT FLOW
+   * ------------------------------------------------------------------- */
+  async function handleExtract() {
+    const sourceText = el.sourceText.value.trim();
+    const cleanFields = fields.filter(f => f.name && f.name.trim().length);
+
+    if (!sourceText) {
+      el.statusLine.textContent = "Paste some source text first.";
+      el.statusLine.className = "status-line error";
+      return;
+    }
+    if (!cleanFields.length) {
+      el.statusLine.textContent = "Add at least one named field to your schema.";
+      el.statusLine.className = "status-line error";
+      return;
+    }
+
+    el.extractBtn.disabled = true;
+    el.extractBtnLabel.innerHTML = '<span class="spinner"></span> Extracting…';
+    el.statusLine.textContent = "Calling Claude…";
+    el.statusLine.className = "status-line";
+    el.consoleWrap.classList.add("conjuring");
+    el.validationRow.innerHTML = "";
+
+    try {
+      const rawText = await callClaude(sourceText, cleanFields);
+      let parsed;
+      try {
+        parsed = extractJsonFromText(rawText);
+      } catch (parseErr) {
+        el.jsonOutput.innerHTML = `<span class="fadeline" style="color:var(--error)">Could not parse the model's response as JSON.\n\nError: ${parseErr.message}\n\nRaw response:\n${rawText.replace(/</g,"&lt;")}</span>`;
+        throw new Error("Response wasn't valid JSON — see console for the raw output.");
+      }
+
+      const results = validateAgainstSchema(parsed, cleanFields);
+      renderValidation(results);
+      renderJsonOutput(parsed);
+
+      const failedCount = results.filter(r => !r.ok).length;
+      el.statusLine.textContent = failedCount
+        ? `Done — ${failedCount} field(s) need attention.`
+        : "Done — all fields matched the schema.";
+      el.statusLine.className = "status-line" + (failedCount ? " error" : "");
+
+      await pushHistory(parsed, sourceText);
+    } catch (err) {
+      el.statusLine.textContent = err.message || "Something went wrong during extraction.";
+      el.statusLine.className = "status-line error";
+    } finally {
+      el.extractBtn.disabled = false;
+      el.extractBtnLabel.textContent = "Extract JSON";
+      setTimeout(() => el.consoleWrap.classList.remove("conjuring"), 700);
+    }
+  }
+
+  /* ---------------------------------------------------------------------
+   * 7. COPY / DOWNLOAD
+   * ------------------------------------------------------------------- */
+  function currentJsonText() {
+    return el.jsonOutput.textContent.trim();
+  }
+
+  async function handleCopy() {
+    const text = currentJsonText();
+    if (!text || text.startsWith("Run an extraction")) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      el.copyBtn.textContent = "Copied!";
+      setTimeout(() => (el.copyBtn.textContent = "Copy"), 1400);
+    } catch (e) {
+      el.copyBtn.textContent = "Copy failed";
+      setTimeout(() => (el.copyBtn.textContent = "Copy"), 1400);
+    }
+  }
+
+  function handleDownload() {
+    const text = currentJsonText();
+    if (!text || text.startsWith("Run an extraction")) return;
+    const blob = new Blob([text], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "extracted.json";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  /* ---------------------------------------------------------------------
+   * 8. INIT
+   * ------------------------------------------------------------------- */
+  el.addFieldBtn.addEventListener("click", addField);
+  el.extractBtn.addEventListener("click", handleExtract);
+  el.copyBtn.addEventListener("click", handleCopy);
+  el.downloadBtn.addEventListener("click", handleDownload);
+  el.sourceText.addEventListener("input", () => { activeTemplate = "custom"; renderTemplates(); });
+
+  el.sourceText.value = TEMPLATES.contact.text;
+  renderTemplates();
+  renderSchema();
+  loadHistory();
+})();
+</script>
+</body>
+</html>
